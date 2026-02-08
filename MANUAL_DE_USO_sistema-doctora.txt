@@ -1,0 +1,168 @@
+Manual de Uso — Sistema Dental "Dental Control"
+
+Resumen general
+
+- Propósito: Aplicación SPA para gestionar pacientes, citas, trabajos realizados, pagos y documentos clínicos (radiografías/fotos).
+- Tecnología: React + Vite, TailwindCSS, Supabase (auth + Postgres + Storage).
+- Estructura principal del proyecto:
+  - `src/App.jsx`: Contenedor principal, enrutamiento por vistas (dashboard, registro, agenda, lista, finanzas).
+  - `src/main.jsx`: Punto de arranque de React.
+  - `src/lib/supabase.js`: Cliente Supabase configurado con variables de entorno `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
+  - `src/components`: inputs y barra de navegación.
+  - `src/views`: vistas principales: `RegistroPaciente`, `ListaPacientes`, `AgendaCita`, `GestionCitas`, `HistorialPaciente`, `RegistroTrabajo`, `NuevoAbono`, `ReporteIngresos`.
+
+Instalación y preparación (desarrollo)
+
+1. Requisitos previos
+   - Node.js (v18+ recomendado).
+   - Cuenta y proyecto en Supabase.
+2. Clonar repo y dependencias
+   - `git clone <repo>`
+   - `cd sistema-doctora`
+   - `npm install`
+3. Variables de entorno (archivo `.env.local` en la raíz)
+   - Añadir:
+     - `VITE_SUPABASE_URL=https://...` (URL del proyecto Supabase)
+     - `VITE_SUPABASE_ANON_KEY=ey...` (clave anónima)
+4. Levantar servidor de desarrollo
+   - `npm run dev`
+   - Abrir `http://localhost:5173` (o URL que indique Vite)
+
+Estructura de la base de datos (tablas usadas)
+
+Según el código, el sistema espera al menos estas tablas con campos relevantes:
+
+- `clientes`
+  - id (PK)
+  - nombre_completo
+  - telefono
+  - dpi
+  - direccion
+
+- `citas`
+  - id
+  - cliente_id (FK -> clientes.id)
+  - fecha_hora (timestamp)
+  - motivo
+  - notas
+  - estado (Pendiente, Completada)
+
+- `trabajos_realizados`
+  - id
+  - cliente_id
+  - cita_id (opcional)
+  - descripcion_trabajo
+  - costo_total
+  - notas_adicionales
+  - fecha
+
+- `pagos`
+  - id
+  - trabajo_id (FK -> trabajos_realizados.id)
+  - monto_pagado
+  - metodo_pago
+  - fecha_pago (opcional)
+
+- `archivos_adjuntos`
+  - id
+  - trabajo_id
+  - url_archivo
+  - nombre_archivo
+  - tipo_archivo
+
+- Storage bucket esperado: `expedientes` (usado en `RegistroTrabajo` para subir archivos)
+
+Flujo de uso y descripción de vistas
+
+1) Barra de navegación (`src/components/Navbar.jsx`)
+   - Contiene botones para cambiar la vista: Citas (dashboard), Pacientes (registro), Agendar, Directorio (lista), Finanzas.
+   - Llama a `setView` en `App.jsx`.
+
+2) Dashboard de Citas (`GestionCitas.jsx`)
+   - Muestra las citas filtradas por rango (hoy, semana, mes, todas).
+   - Permite marcar una cita como "Completada".
+   - Al completar, abre `RegistroTrabajo` en un modal para finalizar la consulta (registrar trabajo, archivos y pagos).
+
+3) Agendar Nueva Cita (`AgendaCita.jsx`)
+   - Form para seleccionar paciente, fecha, hora, motivo y notas.
+   - Inserta en la tabla `citas` con estado `Pendiente`.
+   - Callback opcional `onCitaAgendada` para refrescar datos en la vista padre.
+
+4) Registrar Paciente (`RegistroPaciente.jsx`)
+   - Form para crear/actualizar un paciente usando `upsert` por `dpi`.
+   - Prop `onGuardar` opcional que en `App.jsx` se usa para recargar la lista de pacientes.
+
+5) Directorio / Lista de Pacientes (`ListaPacientes.jsx`)
+   - Muestra tarjetas con pacientes.
+   - Búsqueda por nombre o DPI.
+   - Eliminar paciente (confirmación y llamada a Supabase `delete`).
+   - Al seleccionar un paciente abre `HistorialPaciente` pasando `clienteId`.
+
+6) Historial de Paciente (`HistorialPaciente.jsx`)
+   - Carga `trabajos_realizados` con `archivos_adjuntos` y `pagos` relacionados.
+   - Muestra resumen (total invertido, total pagado, deuda).
+   - Galería de imágenes (carrusel) construida a partir de `archivos_adjuntos` filtrando por tipo `image`.
+   - Buscador en historial por `descripcion_trabajo` y `notas_adicionales`.
+   - Cada trabajo muestra costo, abonos y botón para registrar `Abono` cuando existe deuda.
+   - Usa `NuevoAbono` (modal) para registrar pagos hacia un trabajo.
+
+7) Registrar Trabajo (`RegistroTrabajo.jsx`)
+   - Form para crear un registro en `trabajos_realizados` y opcionalmente subir un archivo al bucket `expedientes`.
+   - Sube archivo al Storage, obtiene `publicUrl` y crea registro en `archivos_adjuntos`.
+   - Si hay pago inicial, crea registro en `pagos`.
+   - Trigger esperado: llamado desde `GestionCitas` al completar una cita.
+
+8) Nuevo Abono (`NuevoAbono.jsx`)
+   - Modal simple que inserta un registro en `pagos` asociado a un `trabajo_id`.
+   - Valida que el abono no supere el saldo.
+
+9) Reporte de Ingresos (`ReporteIngresos.jsx`)
+   - Consulta tabla `pagos` filtrando por rango de fecha del mes seleccionado.
+   - Calcula total y desglose por `metodo_pago`.
+
+Configuración de Supabase
+
+1. Crear proyecto en Supabase.
+2. Crear las tablas mencionadas (clientes, citas, trabajos_realizados, pagos, archivos_adjuntos).
+   - Añadir relaciones FK donde aplique.
+3. Crear bucket `expedientes` en Storage y permitir lectura pública para `getPublicUrl` o ajustar reglas según seguridad.
+4. Copiar `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` al `.env.local`.
+
+Scripts útiles (package.json)
+
+- `npm run dev` — Inicia Vite en modo desarrollo.
+- `npm run build` — Construye la app para producción.
+- `npm run preview` — Sirve la build localmente.
+- `npm run lint` — Ejecuta ESLint.
+
+Buenas prácticas y recomendaciones
+
+- Seguridad: la clave anónima (`VITE_SUPABASE_ANON_KEY`) queda visible en el frontend; confiar en las RLS (Row Level Security) y reglas de Storage en Supabase para proteger datos sensibles.
+- Respaldos: hacer backup regular de la base de datos en Supabase.
+- Bucket Storage: si se requiere privacidad, configurar políticas para que las URLs no sean públicas y servir archivos a través de funciones seguras.
+- Validaciones: añadir validaciones en formulario del lado del servidor (o mediante RPC) si se requiere mayor seguridad.
+
+Despliegue (resumen)
+
+- Generar build: `npm run build`.
+- Servir la carpeta `dist` en un host estático (Vercel, Netlify, Surge) o con un servidor (Node/Nginx).
+- Configurar variables de entorno en el hosting: `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
+
+Resolución de problemas comunes
+
+- Error en conexión a Supabase: verificar `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
+- Errores al subir archivos: comprobar que el bucket `expedientes` existe y la política de upload (CORS/Policies) permita la operación.
+- Campos vacíos al subir trabajo: revisar validaciones requeridas en `RegistroTrabajo`.
+- No aparecen imágenes en galería: confirmar que `archivos_adjuntos.url_archivo` contiene `publicUrl` correcto.
+
+Extensiones y mejoras sugeridas
+
+- Añadir autenticación de usuario (Supabase Auth) y roles (dentista, asistente).
+- Añadir validación y normalización de números telefónicos y DPI.
+- Añadir exportación de reportes a PDF/CSV.
+- Añadir notificaciones por correo o SMS al agendar citas.
+- Implementar tests unitarios para componentes clave.
+
+Contacto y nota final
+
+Este manual fue generado automáticamente tras leer el código fuente del proyecto en `src/`. Si quieres que lo adapte (más detalles técnicos, diagramas ER, instrucciones paso a paso para crear las tablas en Supabase SQL, o traducción a otro formato como Markdown/HTML), dime cuál prefieres y lo genero.
