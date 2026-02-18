@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { Calendar, Clock, ClipboardList, UserCheck } from 'lucide-react';
+import { AlertaModal, NotificacionRapida } from '../components/alertas/Alertas.jsx';
 
 export const AgendaCita = ({ pacientes, onCitaAgendada }) => {
   const [loading, setLoading] = useState(false);
+  const [notificacion, setNotificacion] = useState({ visible: false, mensaje: '', tipo: 'success' });
   const [formData, setFormData] = useState({
     cliente_id: '',
     fecha: '',
@@ -16,13 +18,13 @@ export const AgendaCita = ({ pacientes, onCitaAgendada }) => {
     e.preventDefault();
     setLoading(true);
 
-    // Combinamos fecha y hora para el formato timestamp de Supabase
-    const fecha_hora = `${formData.fecha}T${formData.hora}:00Z`;
+    // Combinamos fecha y hora con el offset de Guatemala
+    const fecha_hora = `${formData.fecha}T${formData.hora}:00-06:00`;
 
     const { error } = await supabase
       .from('citas')
       .insert([
-        { 
+        {
           cliente_id: formData.cliente_id,
           fecha_hora: fecha_hora,
           motivo: formData.motivo,
@@ -32,11 +34,28 @@ export const AgendaCita = ({ pacientes, onCitaAgendada }) => {
       ]);
 
     if (!error) {
-      alert("Cita agendada con éxito");
+      // Configuramos la notificación de éxito
+      setNotificacion({
+        visible: true,
+        tipo: 'success',
+        mensaje: '¡Cita agendada correctamente en la agenda!'
+      });
+
+      // Limpiamos formulario
       setFormData({ cliente_id: '', fecha: '', hora: '', motivo: '', notas: '' });
-      if (onCitaAgendada) onCitaAgendada();
+
+      // Esperamos para cerrar
+      setTimeout(() => {
+        if (onCitaAgendada) onCitaAgendada();
+      }, 2000);
+
     } else {
-      alert("Error: " + error.message);
+      // Configuramos notificación de error
+      setNotificacion({
+        visible: true,
+        tipo: 'error',
+        mensaje: 'No pudimos guardar la cita: ' + error.message
+      });
     }
     setLoading(false);
   };
@@ -56,9 +75,9 @@ export const AgendaCita = ({ pacientes, onCitaAgendada }) => {
           </label>
           <select
             required
-            className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-gray-50"
+            className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-gray-50 text-sm"
             value={formData.cliente_id}
-            onChange={(e) => setFormData({...formData, cliente_id: e.target.value})}
+            onChange={(e) => setFormData({ ...formData, cliente_id: e.target.value })}
           >
             <option value="">-- Seleccione un paciente --</option>
             {pacientes.map(p => (
@@ -75,9 +94,9 @@ export const AgendaCita = ({ pacientes, onCitaAgendada }) => {
           <input
             required
             type="date"
-            className="w-full p-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full p-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 text-sm"
             value={formData.fecha}
-            onChange={(e) => setFormData({...formData, fecha: e.target.value})}
+            onChange={(e) => setFormData({ ...formData, fecha: e.target.value })}
           />
         </div>
 
@@ -89,9 +108,9 @@ export const AgendaCita = ({ pacientes, onCitaAgendada }) => {
           <input
             required
             type="time"
-            className="w-full p-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full p-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 text-sm"
             value={formData.hora}
-            onChange={(e) => setFormData({...formData, hora: e.target.value})}
+            onChange={(e) => setFormData({ ...formData, hora: e.target.value })}
           />
         </div>
 
@@ -102,20 +121,28 @@ export const AgendaCita = ({ pacientes, onCitaAgendada }) => {
           </label>
           <input
             placeholder="Ej. Limpieza, Extracción, etc."
-            className="w-full p-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full p-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 text-sm"
             value={formData.motivo}
-            onChange={(e) => setFormData({...formData, motivo: e.target.value})}
+            onChange={(e) => setFormData({ ...formData, motivo: e.target.value })}
           />
         </div>
 
         <button
           type="submit"
           disabled={loading}
-          className="md:col-span-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg transition-all shadow-md active:transform active:scale-95 disabled:bg-gray-400"
+          className="md:col-span-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg transition-all shadow-md active:transform active:scale-95 disabled:bg-gray-400 mt-2"
         >
           {loading ? 'Agendando...' : 'Confirmar Cita'}
         </button>
       </form>
+
+      {/* Renderizamos la notificación rápida */}
+      <NotificacionRapida
+        visible={notificacion.visible}
+        mensaje={notificacion.mensaje}
+        tipo={notificacion.tipo}
+        onClose={() => setNotificacion({ ...notificacion, visible: false })}
+      />
     </div>
   );
 };

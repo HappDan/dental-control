@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { Stethoscope, DollarSign, FileText, CreditCard, Image as ImageIcon, Upload } from 'lucide-react';
+import { NotificacionRapida } from '../components/alertas/Alertas';
 
 export const RegistroTrabajo = ({ clienteId, citaId, clienteNombre, onFinalizar }) => {
   const [loading, setLoading] = useState(false);
   const [archivo, setArchivo] = useState(null); // Estado para el archivo seleccionado
+  const [notificacion, setNotificacion] = useState({ visible: false, mensaje: '', tipo: 'success' });
   const [formData, setFormData] = useState({
     descripcion_trabajo: '',
     costo_total: '',
@@ -70,10 +72,15 @@ export const RegistroTrabajo = ({ clienteId, citaId, clienteNombre, onFinalizar 
         }]);
       }
 
-      alert("¡Trabajo, pago y archivos registrados con éxito!");
-      if (onFinalizar) onFinalizar();
+      setNotificacion({ visible: true, mensaje: '¡Trabajo, pago y archivos registrados con éxito!', tipo: 'success' });
+
+      // Esperar un momento para que se vea la notificación antes de finalizar
+      setTimeout(() => {
+        if (onFinalizar) onFinalizar();
+      }, 2000);
+
     } catch (error) {
-      alert("Error en el proceso: " + error.message);
+      setNotificacion({ visible: true, mensaje: "Error en el proceso: " + error.message, tipo: 'error' });
     } finally {
       setLoading(false);
     }
@@ -99,7 +106,7 @@ export const RegistroTrabajo = ({ clienteId, citaId, clienteNombre, onFinalizar 
             required
             className="w-full p-2 border border-gray-300 rounded-lg h-20 outline-none focus:ring-2 focus:ring-green-500"
             value={formData.descripcion_trabajo}
-            onChange={(e) => setFormData({...formData, descripcion_trabajo: e.target.value})}
+            onChange={(e) => setFormData({ ...formData, descripcion_trabajo: e.target.value })}
           />
         </div>
 
@@ -111,7 +118,7 @@ export const RegistroTrabajo = ({ clienteId, citaId, clienteNombre, onFinalizar 
               required type="number"
               className="w-full p-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-green-500"
               value={formData.costo_total}
-              onChange={(e) => setFormData({...formData, costo_total: e.target.value})}
+              onChange={(e) => setFormData({ ...formData, costo_total: e.target.value })}
             />
           </div>
           <div>
@@ -120,7 +127,7 @@ export const RegistroTrabajo = ({ clienteId, citaId, clienteNombre, onFinalizar 
               type="number"
               className="w-full p-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
               value={formData.monto_pagado}
-              onChange={(e) => setFormData({...formData, monto_pagado: e.target.value})}
+              onChange={(e) => setFormData({ ...formData, monto_pagado: e.target.value })}
             />
           </div>
         </div>
@@ -135,9 +142,9 @@ export const RegistroTrabajo = ({ clienteId, citaId, clienteNombre, onFinalizar 
             <span className="text-xs text-slate-500 font-medium">
               {archivo ? archivo.name : "Haga clic para adjuntar archivo"}
             </span>
-            <input 
-              type="file" 
-              className="hidden" 
+            <input
+              type="file"
+              className="hidden"
               onChange={(e) => setArchivo(e.target.files[0])}
             />
           </label>
@@ -150,7 +157,7 @@ export const RegistroTrabajo = ({ clienteId, citaId, clienteNombre, onFinalizar 
             <select
               className="w-full p-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-green-500 bg-white"
               value={formData.metodo_pago}
-              onChange={(e) => setFormData({...formData, metodo_pago: e.target.value})}
+              onChange={(e) => setFormData({ ...formData, metodo_pago: e.target.value })}
             >
               <option value="Efectivo">Efectivo</option>
               <option value="Tarjeta">Tarjeta</option>
@@ -174,6 +181,13 @@ export const RegistroTrabajo = ({ clienteId, citaId, clienteNombre, onFinalizar 
           {loading ? 'Subiendo datos...' : 'Guardar y Finalizar'}
         </button>
       </form>
+
+      <NotificacionRapida
+        visible={notificacion.visible}
+        mensaje={notificacion.mensaje}
+        tipo={notificacion.tipo}
+        onClose={() => setNotificacion({ ...notificacion, visible: false })}
+      />
     </div>
   );
 };
