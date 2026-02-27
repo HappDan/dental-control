@@ -26,8 +26,8 @@ function App() {
   return (
     <div className="min-h-screen bg-slate-50">
       <Navbar view={view} setView={setView} />
-      
-      <main className="p-4 max-w-5xl mx-auto mt-6">
+
+      <main className="p-4 max-w-5xl mx-auto mt-6 pb-24 md:pb-8">
         {/* Vista de Citas (Dashboard) */}
         {view === 'dashboard' && <GestionCitas />}
 
@@ -37,14 +37,14 @@ function App() {
             <RegistroPaciente onGuardar={obtenerPacientes} />
           </div>
         )}
-        
+
         {/* Vista para Agendar */}
         {view === 'agenda' && (
           <div className="animate-in fade-in zoom-in-95 duration-500">
             <AgendaCita pacientes={pacientes} />
           </div>
         )}
-        
+
         {/* Vista de Directorio / Historial */}
         {view === 'lista' && (
           <ListaPacientes pacientes={pacientes} onActualizar={obtenerPacientes} />
